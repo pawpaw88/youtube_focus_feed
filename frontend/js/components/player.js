@@ -38,37 +38,17 @@ class VideoPlayer {
   }
   
   initializeYouTubeAPI() {
-    // Load YouTube IFrame API
-    if (!window.YT) {
-      const tag = document.createElement('script');
-      tag.src = "https://www.youtube.com/iframe_api";
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
-      
-      // Set up API ready callback
-      window.onYouTubeIframeAPIReady = () => {
-        console.log('YouTube iframe API ready');
-        this.ytApiReady = true;
-      };
-      
-      // Timeout fallback in case API fails to load
-      setTimeout(() => {
-        if (!this.ytApiReady) {
-          console.warn('YouTube API took too long to load, using fallback iframe method');
-        }
-      }, 10000);
-    } else if (window.YT.loaded) {
-      this.ytApiReady = true;
-    } else {
-      // API script loaded but not ready yet
-      this.waitForYTAPI(() => {
-        this.ytApiReady = true;
-      });
-    }
+    // Skip YouTube API for local development to avoid origin issues
+    // Use simple iframe embedding instead
+    this.ytApiReady = false;
+    console.log('Using simple iframe embedding (YouTube API disabled for local development)');
   }
   
   async playVideo(video) {
     this.currentVideo = video;
+    
+    // Clean up previous video first
+    this.cleanupPreviousVideo();
     
     // Update UI
     this.updateVideoInfo();
@@ -76,9 +56,26 @@ class VideoPlayer {
     
     // Load video in iframe
     this.loadVideoInIframe(video.id);
+  }
+  
+  cleanupPreviousVideo() {
+    // Clear auto-mark timer
+    if (this.watchMarkingTimer) {
+      clearTimeout(this.watchMarkingTimer);
+      this.watchMarkingTimer = null;
+    }
     
-    // Set up auto-mark as watched
-    this.setupAutoMarkWatched();
+    // Clear iframe source to stop video
+    this.videoPlayer.src = '';
+    
+    // Remove any error messages
+    const errorElement = this.playerContainer.querySelector('.video-error');
+    if (errorElement) {
+      errorElement.remove();
+    }
+    
+    // Show the iframe again (in case it was hidden)
+    this.videoPlayer.style.display = '';
   }
   
   updateVideoInfo() {
@@ -164,8 +161,8 @@ class VideoPlayer {
   }
   
   loadVideoInIframe(videoId) {
-    // Remove autoplay to avoid browser blocking, add error handling
-    const embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&controls=1&enablejsapi=1&origin=${window.location.origin}`;
+    // Use simple iframe embedding (reliable for local development)
+    const embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&controls=1`;
     this.videoPlayer.src = embedUrl;
     
     // Add error handling for iframe loading
@@ -173,23 +170,20 @@ class VideoPlayer {
       this.showVideoError('Video failed to load. It may be unavailable or restricted.');
     };
     
-    // If YouTube API is ready, create player instance for better control
-    if (this.ytApiReady) {
-      this.createYTPlayer(videoId);
-    } else {
-      // Fallback: wait for API to load
-      this.waitForYTAPI(() => this.createYTPlayer(videoId));
-    }
+    // Small delay to ensure iframe loads
+    setTimeout(() => {
+      this.setupAutoMarkWatched();
+    }, 1000);
   }
   
   createYTPlayer(videoId) {
-    // Destroy existing player if any
-    if (this.ytPlayer) {
-      this.ytPlayer.destroy();
-    }
-    
     try {
-      this.ytPlayer = new YT.Player(this.videoPlayer, {
+      // Create a unique ID for the iframe if it doesn't have one
+      if (!this.videoPlayer.id) {
+        this.videoPlayer.id = 'youtube-player-' + Date.now();
+      }
+      
+      this.ytPlayer = new YT.Player(this.videoPlayer.id, {
         videoId: videoId,
         playerVars: {
           'autoplay': 0,  // Remove autoplay for better browser compatibility
@@ -339,29 +333,8 @@ class VideoPlayer {
     DOM.show(DOM.get('#video-grid-container'));
     DOM.hide(DOM.get('#back-btn'));
     
-    // Clear video source to stop playback
-    this.videoPlayer.src = '';
-    
-    // Show the iframe again (in case it was hidden due to error)
-    this.videoPlayer.style.display = '';
-    
-    // Remove any error messages
-    const errorElement = this.playerContainer.querySelector('.video-error');
-    if (errorElement) {
-      errorElement.remove();
-    }
-    
-    // Destroy YouTube player if exists
-    if (this.ytPlayer) {
-      this.ytPlayer.destroy();
-      this.ytPlayer = null;
-    }
-    
-    // Clear auto-mark timer
-    if (this.watchMarkingTimer) {
-      clearTimeout(this.watchMarkingTimer);
-      this.watchMarkingTimer = null;
-    }
+    // Clean up current video
+    this.cleanupPreviousVideo();
     
     this.currentVideo = null;
   }
