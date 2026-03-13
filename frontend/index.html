@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Focus Feed</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="/static/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body class="dark-mode">
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <div class="header-left">
+                <button id="back-btn" class="btn btn-ghost" style="display: none;">
+                    ← Back
+                </button>
+                <h1 class="logo">
+                    <span class="logo-icon">▶</span>
+                    YouTube Focus Feed
+                </h1>
+            </div>
+            <div class="header-right">
+                <button id="refresh-btn" class="btn btn-primary">
+                    <span class="btn-text">Refresh</span>
+                    <span class="loading-spinner" style="display: none;">⟳</span>
+                </button>
+                <button id="settings-btn" class="btn btn-secondary">Settings</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Filter Bar -->
+    <section id="filter-bar" class="filter-bar">
+        <div class="filter-section">
+            <label class="filter-label">Duration:</label>
+            <div class="filter-group">
+                <button class="filter-btn active" data-duration="all">All</button>
+                <button class="filter-btn" data-duration="short">Short (&lt;15m)</button>
+                <button class="filter-btn" data-duration="long">Long (≥15m)</button>
+            </div>
+        </div>
+        
+        <div class="filter-section">
+            <label class="filter-label">Tags:</label>
+            <div class="filter-group" id="tag-filters">
+                <button class="filter-btn active" data-tag="">All</button>
+                <!-- Tag filters will be populated dynamically -->
+            </div>
+        </div>
+        
+        <div class="filter-section">
+            <label class="filter-label">Channel:</label>
+            <select id="channel-filter" class="filter-select">
+                <option value="">All Channels</option>
+                <!-- Channels will be populated dynamically -->
+            </select>
+        </div>
+        
+        <div class="filter-section">
+            <label class="filter-label">Watched:</label>
+            <select id="watched-filter" class="filter-select">
+                <option value="all">Show All</option>
+                <option value="false">Unwatched Only</option>
+                <option value="true">Watched Only</option>
+            </select>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Setup Screen -->
+        <div id="setup-screen" class="setup-screen" style="display: none;">
+            <div class="setup-container">
+                <h2>Welcome to YouTube Focus Feed</h2>
+                <p class="setup-description">
+                    A minimal, distraction-free viewer for your YouTube subscriptions. 
+                    Let's get you set up in a few quick steps.
+                </p>
+                
+                <div class="setup-steps">
+                    <div class="setup-step" id="setup-step-1">
+                        <h3>Step 1: Google API Setup</h3>
+                        <p>You'll need to create Google API credentials to access your YouTube subscriptions.</p>
+                        <ol>
+                            <li>Go to <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a></li>
+                            <li>Create a new project or select an existing one</li>
+                            <li>Enable the "YouTube Data API v3"</li>
+                            <li>Create OAuth 2.0 credentials (Desktop application type)</li>
+                            <li>Copy your Client ID and Client Secret below:</li>
+                        </ol>
+                        
+                        <div class="setup-form">
+                            <input type="text" id="client-id" placeholder="Client ID" class="setup-input">
+                            <input type="text" id="client-secret" placeholder="Client Secret" class="setup-input">
+                            <button id="save-credentials-btn" class="btn btn-primary">Save Credentials</button>
+                        </div>
+                    </div>
+                    
+                    <div class="setup-step" id="setup-step-2" style="display: none;">
+                        <h3>Step 2: Connect YouTube</h3>
+                        <p>Now let's connect your YouTube account to fetch your subscriptions.</p>
+                        <button id="connect-youtube-btn" class="btn btn-primary btn-large">Connect YouTube Account</button>
+                    </div>
+                    
+                    <div class="setup-step" id="setup-step-3" style="display: none;">
+                        <h3>Step 3: Sync Subscriptions</h3>
+                        <p>Fetching your YouTube subscriptions...</p>
+                        <div class="setup-progress">
+                            <div class="loading-spinner">⟳</div>
+                            <span id="sync-status">Connecting...</span>
+                        </div>
+                    </div>
+                    
+                    <div class="setup-step" id="setup-step-4" style="display: none;">
+                        <h3>Setup Complete!</h3>
+                        <p id="setup-complete-message">
+                            Great! We found your subscriptions. Fetching the latest videos...
+                        </p>
+                        <button id="complete-setup-btn" class="btn btn-primary btn-large">Start Using Feed</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Video Grid -->
+        <div id="video-grid-container" class="video-grid-container">
+            <div class="video-grid" id="video-grid">
+                <!-- Video cards will be populated dynamically -->
+            </div>
+            
+            <!-- Load More Button -->
+            <div class="load-more-container" id="load-more-container" style="display: none;">
+                <button id="load-more-btn" class="btn btn-secondary">Load More</button>
+            </div>
+            
+            <!-- Empty State -->
+            <div class="empty-state" id="empty-state" style="display: none;">
+                <div class="empty-state-content">
+                    <div class="empty-state-icon">📺</div>
+                    <h3>No new videos</h3>
+                    <p>Check back later for fresh content from your subscriptions.</p>
+                    <button id="empty-refresh-btn" class="btn btn-primary">Refresh Now</button>
+                </div>
+            </div>
+            
+            <!-- Loading State -->
+            <div class="loading-state" id="loading-state">
+                <div class="loading-spinner">⟳</div>
+                <p>Loading videos...</p>
+            </div>
+        </div>
+
+        <!-- Video Player -->
+        <div id="video-player-container" class="video-player-container" style="display: none;">
+            <div class="video-player-content">
+                <div class="video-player-wrapper">
+                    <iframe id="video-player" class="video-player" 
+                            allowfullscreen
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
+                    </iframe>
+                </div>
+                
+                <div class="video-info">
+                    <h2 id="video-title" class="video-info-title"></h2>
+                    <div id="video-meta" class="video-info-meta"></div>
+                    <div id="video-tags" class="video-info-tags"></div>
+                    
+                    <div id="video-description" class="video-info-description">
+                        <button class="description-toggle">Description ▼</button>
+                        <div class="description-content" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Settings</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="settings-section">
+                    <h3>Refresh</h3>
+                    <label>
+                        Refresh interval (minutes):
+                        <input type="number" id="refresh-interval" min="5" max="180" value="30">
+                    </label>
+                </div>
+                
+                <div class="settings-section">
+                    <h3>Video Duration</h3>
+                    <label>
+                        Short/long threshold (minutes):
+                        <input type="number" id="duration-threshold" min="1" max="120" value="15">
+                    </label>
+                </div>
+                
+                <div class="settings-section">
+                    <h3>Display</h3>
+                    <label>
+                        Videos per page:
+                        <input type="number" id="videos-per-page" min="10" max="100" value="30">
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="dark-mode" checked>
+                        Dark mode
+                    </label>
+                </div>
+                
+                <div class="settings-section">
+                    <h3>Tag Management</h3>
+                    <div id="tag-management">
+                        <!-- Tag management UI will be populated -->
+                    </div>
+                    <button id="add-tag-btn" class="btn btn-secondary">Add New Tag</button>
+                </div>
+                
+                <div class="settings-section">
+                    <h3>Data Management</h3>
+                    <button id="sync-subscriptions-btn" class="btn btn-secondary">Re-sync Subscriptions</button>
+                    <button id="retag-videos-btn" class="btn btn-secondary">Re-tag All Videos</button>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button id="save-settings-btn" class="btn btn-primary">Save Settings</button>
+                <button class="modal-close btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Tag Modal -->
+    <div id="add-tag-modal" class="modal" style="display: none;">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h2>Add New Tag</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <label>
+                    Tag name:
+                    <input type="text" id="new-tag-name" placeholder="e.g. bicycles">
+                </label>
+                <label>
+                    Keywords (one per line):
+                    <textarea id="new-tag-keywords" placeholder="bicycle&#10;bike&#10;cycling&#10;wheel" rows="5"></textarea>
+                </label>
+                <label>
+                    Color:
+                    <input type="color" id="new-tag-color" value="#6B7280">
+                </label>
+            </div>
+            
+            <div class="modal-footer">
+                <button id="create-tag-btn" class="btn btn-primary">Create Tag</button>
+                <button class="modal-close btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Video Tag Modal -->
+    <div id="video-tag-modal" class="modal" style="display: none;">
+        <div class="modal-content modal-small">
+            <div class="modal-header">
+                <h2>Edit Tags</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <div id="video-tag-list">
+                    <!-- Tag checkboxes will be populated -->
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button id="save-video-tags-btn" class="btn btn-primary">Save Tags</button>
+                <button class="modal-close btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/utils/dom.js"></script>
+    <script src="/static/js/utils/time.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/components/setup.js"></script>
+    <script src="/static/js/components/videoCard.js"></script>
+    <script src="/static/js/components/videoGrid.js"></script>
+    <script src="/static/js/components/filterBar.js"></script>
+    <script src="/static/js/components/player.js"></script>
+    <script src="/static/js/components/settings.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

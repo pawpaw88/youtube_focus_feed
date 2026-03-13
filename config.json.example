@@ -1,0 +1,12 @@
+{
+  "google_client_id": "your-client-id.apps.googleusercontent.com",
+  "google_client_secret": "your-client-secret",
+  "port": 5000,
+  "host": "127.0.0.1",
+  "refresh_interval_minutes": 30,
+  "duration_threshold_minutes": 15,
+  "default_time_window_days": 7,
+  "videos_per_page": 30,
+  "auto_mark_watched_delay_seconds": 5,
+  "dark_mode": true
+}
